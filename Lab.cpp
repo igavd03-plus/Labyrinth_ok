@@ -4,307 +4,322 @@
 #include <sstream>
 #include <string>
 #include <random>
-#include <set>
+#include <unordered_set>
+#include <unordered_map>
 #include <iterator>
 #include <conio.h>
 #include <climits>
 #include <limits>
 #include <windows.h>
+#include <thread> // std::this_thread::sleep_for
+#include <chrono> // std::chrono::milliseconds
+#include <mutex>
 using namespace std;
 
 //
-class Lab 
+class Lab
 {
 private:
-  int i0;
-  int j0;
-  int i_fin;
-  int j_fin; 
-  int rows;
-  int cols;
-  vector<vector<char>> Arr;
-  set <char*> neighbs;
-  set <char*> bungs;
-  set<char*> Exit;
-  set <char*> deadends;
-  HANDLE console;
-  int curs_row;
-  int pers_row;
-  int pers_col;
+    std::mutex mtx;
+    int i0;
+    int j0;
+    int i_t;
+    int j_t;
+    int i_fin;
+    int j_fin;
+    int rows;
+    int cols;
+    vector<vector<char>> Arr;
+    unordered_set <char*> neighbs;
+    unordered_set <char*> bungs;
+    unordered_set <char*> Exit;
+    vector<pair<int, int>> exit;
+    unordered_set <char*> deadends;
+    HANDLE console;
+    int curs_row;
+    int pers_row;
+    int pers_col;
 
 public:
-  Lab(): i0(1), j0(1), rows(2), cols(2), i_fin(rows - 1), j_fin(cols - 2), curs_row(0), pers_row(0), pers_col(0) {
-    console = GetStdHandle(STD_OUTPUT_HANDLE);
-    if (neighbs.size() > 0) {
-      neighbs.clear();
-    }
-    if (bungs.size() > 0) {
-      bungs.clear();
-    }
-    if (Exit.size() > 0) {
-      Exit.clear();
-    }
-    if (deadends.size() > 0) {
-      deadends.clear();
-    }
-    if (Arr.size() > 0) {
-      Arr.clear();
-    }
-    cout << "Enter number of rows (>= 3) and columns (>= 3) of a labyrinth: "; 
-    cin >> rows >> cols;
-    while (rows < 3 || cols < 3 || rows >= INT_MAX || cols >= INT_MAX) {
-      cout << "Enter again: ";
-      cin >> rows >> cols;
-    }
-    cout << "Managment:\n";
-    cout << "- enter 'W' to move up\n";
-    cout << "- enter 'A' to move left\n";
-    cout << "- enter 'S' to move down\n";
-    cout << "- enter 'D' to move right\n";
-    cout << "- enter 'Esc' to cancel the game\n";
-    cout << "- enter 'R' to regenerate the labyrinth\n\n";
+    Lab() : i0(1), j0(1) {
+        console = GetStdHandle(STD_OUTPUT_HANDLE);
+        system("cls");
+        setCursor(0, 0);
+        if (neighbs.size() > 0) {   
+            neighbs.clear();
+        }
+        if (bungs.size() > 0) {
+            bungs.clear();
+        }
+        if (Exit.size() > 0) {
+            Exit.clear();
+        }
+        if (exit.size() > 0) {
+            exit.clear();
+        }
+        if (deadends.size() > 0) {
+            deadends.clear();
+        }
+        if (Arr.size() > 0) {
+            Arr.clear();
+        }
+        cout << "Enter number of rows (>= 3) and columns (>= 3) of a labyrinth: ";
+        cin >> rows >> cols;
+        while (rows < 3 || cols < 3 || rows >= INT_MAX || cols >= INT_MAX) {
+            cout << "Enter again: ";
+            cin >> rows >> cols;
+        }
+        i_fin = (rows - 1), j_fin = (cols - 2);
 
-    Arr.resize(rows, vector<char>(cols, '#'));
-    Arr[i0][j0] = '&';
-    // выход; нельзя ходить по диагонали, запоминаю соседей текущего положения, сохраняю в доп set, по ним далее нельзя ходить, далее запоминаю так же остальных соседей последующих положений
-    std::random_device rd;
-    std::mt19937 gen(rd());
-    uniform_int_distribution<int> dist(1, 4);  // против часовой, начиная с направления вниз
-    int direct = dist(gen);
-    int i = 0, i_t = 0;
-    int j = 0, j_t = 0;
-    Exit.insert(&Arr[i0][j0]);
-    neighbs.insert(&Arr[i0][j0]);
-    while (i + i0 != i_fin && j + j0 != j_fin) {
-      if ((neighbs.count(&Arr[i + i0 + 1][j + j0]) || bungs.count(&Arr[i + i0 + 1][j + j0]) || Exit.count(&Arr[i + i0 + 1][j + j0])) && 
-        (neighbs.count(&Arr[i + i0][j + j0 + 1]) || bungs.count(&Arr[i + i0][j + j0 + 1]) || Exit.count(&Arr[i + i0][j + j0 + 1])) && 
-        (neighbs.count(&Arr[i + i0][j + j0 - 1]) || bungs.count(&Arr[i + i0][j + j0 - 1]) || Exit.count(&Arr[i + i0][j + j0 - 1])) && 
-        (neighbs.count(&Arr[i + i0 - 1][j + j0]) || bungs.count(&Arr[i + i0 - 1][j + j0]) || Exit.count(&Arr[i + i0 - 1][j + j0]))) 
-      {
-        bungs.insert(&Arr[i + i0][j + j0]);
-        Arr[i + i0][j + j0] = '#';
-        Exit.erase(Exit.begin());
-        i = find_ind(Arr, *(Exit.begin())).first;
-        j = find_ind(Arr, *(Exit.begin())).second;
-        continue;
-      }
+        cout << "Managment:\n";
+        cout << "- enter 'W' to move up\n";
+        cout << "- enter 'A' to move left\n";
+        cout << "- enter 'S' to move down\n";
+        cout << "- enter 'D' to move right\n";
+        cout << "- enter 'Esc' to cancel the game\n";
+        cout << "- enter 'R' to regenerate the labyrinth\n\n";
 
-      i_t = i;
-      j_t = j;
-      direct = dist(gen);
-      switch (direct) {
-        case 1: { i++; break; }
-        case 2: { j++; break; }
-        case 3: { i--; break; }
-        case 4: { j--; break; }
-      }
-      if ((j + j0 == cols - 1 || j + j0 == 0 || i + i0 == 0 || i + i0 == rows - 1) && (i + i0 != i_fin && j + j0 + 1 != j_fin)) {
-        i = i_fin - i0;
-        j = j_fin - j0;
-      }
-      else if (!neighbs.count(&Arr[i + i0][j + j0]) && !bungs.count(&Arr[i + i0][j + j0]) && !Exit.count(&Arr[i + i0][j + j0])) {
-        Exit.insert(&Arr[i + i0][j + j0]);
-        Arr[i + i0][j + j0] = '0';
-        //neighbs.insert(&Arr[i_t + i0][j_t + j0]);
-        if (&Arr[i_t + i0][j_t + j0 + 1] != &Arr[i + i0][j + j0]) {
-          neighbs.insert(&Arr[i_t + i0][j_t + j0 + 1]);
-        }
-        if (&Arr[i_t + i0][j_t + j0 - 1] != &Arr[i + i0][j + j0]) {
-          neighbs.insert(&Arr[i_t + i0][j_t + j0 - 1]);
-        }
-        if (&Arr[i_t + i0 + 1][j_t + j0] != &Arr[i + i0][j + j0]) {
-          neighbs.insert(&Arr[i_t + i0 + 1][j_t + j0]);
-        }
-        if (&Arr[i_t + i0 - 1][j_t + j0] != &Arr[i + i0][j + j0]) {
-          neighbs.insert(&Arr[i_t + i0 - 1][j_t + j0]);
-        }
-      }
-      else {
-        i = i_fin - i0;
-        j = j_fin - j0;
-      }
-    }
-    Arr[i_fin][j_fin] = ' ';
-
-    // тупики
-    int n = rows > cols ? (rows / 3) : (cols / 3), n_br = Exit.size() / n; //, n_ibr = n_br - n;
-    int r = 1;
-    //bool fl = true;
-    set<char*>:: iterator it = Exit.begin();
-    uniform_int_distribution<int> dist1(n_br / 3 + 1, n_br + 1);  // размер пути тупика
-    int S = dist1(gen);
-    //uniform_int_distribution<int> dist1(n_ibr / 3 + 1, n_br + 1); 
-    for (int i_exit = 0; i_exit < Exit.size() - 3; i_exit++) {
-      if ((i_exit + 1) % n == 0) {
-        //fl = true;
-        it = Exit.begin();
-        advance(it, i_exit);
-        i = find_ind(Arr, *it).first;
-        j = find_ind(Arr, *it).second;
-        S = dist1(gen);
-        r = 1;
-        while (r <= S) {
-          if ((Exit.count(&Arr[i + i0 + 1][j + j0]) || i + i0 + 1 == rows - 1 || deadends.count(&Arr[i + i0 + 1][j + j0])) &&
-             (Exit.count(&Arr[i + i0][j + j0 + 1]) || j + j0 + 1 == cols - 1 || deadends.count(&Arr[i + i0][j + j0 + 1])) && 
-             (Exit.count(&Arr[i + i0][j + j0 - 1]) || j + j0 - 1 == 0 || deadends.count(&Arr[i + i0][j + j0 - 1])) && 
-             (Exit.count(&Arr[i + i0 - 1][j + j0]) || i + i0 - 1 == 0 || deadends.count(&Arr[i + i0 - 1][j + j0]))) 
-          {
-            //fl = false;
-            break;
-          }
-          
-          i_t = i;
-          j_t = j;
-          direct = dist(gen);
-          switch (direct) {
-            case 1: { i++; break; }
-            case 2: { j++; break; }
-            case 3: { i--; break; }
-            case 4: { j--; break; }
-          }
-          if (j + j0 == cols - 1 || j + j0 == 0 || i + i0 == 0 || i + i0 == rows - 1) {
-            i = i_fin - i0;
-            j = j_fin - j0;
-          }
-          else if (!Exit.count(&Arr[i + i0][j + j0]) && !deadends.count(&Arr[i + i0][j + j0])) {
-            deadends.insert(&Arr[i + i0][j + j0]);
+        Arr.resize(rows, vector<char>(cols, '#'));
+        Arr[i0][j0] = '&';
+        // выход; нельзя ходить по диагонали, запоминаю соседей текущего положения, сохраняю в доп set, по ним далее нельзя ходить, далее запоминаю так же остальных соседей последующих положений
+        std::random_device rd;
+        std::mt19937 gen(rd());
+        //unordered_set<char*> ::iterator it = Exit.begin();
+        discrete_distribution<int> dist({1, 1, 1, 1});  // против часовой, начиная с направления вниз
+        int direct = dist(gen) + 1;
+        double w1 = 1, w2 = 1, w3 = 1, w4 = 1;
+        int i = 0;
+        bool fl_1 = false, fl_2 = false, fl_3 = false, fl_4 = false;
+        int j = 0;
+        Exit.insert(&Arr[i0][j0]);
+        exit.push_back({ i0, j0 });
+        while (true) {
+            w1 = 1, w2 = 1, w3 = 1, w4 = 1;
+            fl_1 = false, fl_2 = false, fl_3 = false, fl_4 = false;
+            i_t = i;
+            j_t = j;
+            if ((i + i0 + 1 == i_fin && j + j0 == j_fin) || (i + i0 == i_fin && j + j0 + 1 == j_fin) || (i + i0 - 1 == i_fin && j + j0 == j_fin) || (i + i0 == i_fin && j + j0 - 1 == j_fin)) {
+                Exit.insert(&Arr[i_fin][j_fin]);
+                exit.push_back({ i_fin, j_fin });
+                Arr[i_fin][j_fin] = ' ';
+                break;
+            }
+            if (neighbs.count(&Arr[i + i0 + 1][j + j0]) || bungs.count(&Arr[i + i0 + 1][j + j0]) || Exit.count(&Arr[i + i0 + 1][j + j0]) || i + i0 + 1 == rows - 1)
+                fl_1 = true;
+            if (neighbs.count(&Arr[i + i0][j + j0 + 1]) || bungs.count(&Arr[i + i0][j + j0 + 1]) || Exit.count(&Arr[i + i0][j + j0 + 1]) || j + j0 + 1 == cols - 1)
+                fl_2 = true;
+            if (neighbs.count(&Arr[i + i0 - 1][j + j0]) || bungs.count(&Arr[i + i0 - 1][j + j0]) || Exit.count(&Arr[i + i0 - 1][j + j0]) || i + i0 - 1 == 0)
+                fl_3 = true;
+            if (neighbs.count(&Arr[i + i0][j + j0 - 1]) || bungs.count(&Arr[i + i0][j + j0 - 1]) || Exit.count(&Arr[i + i0][j + j0 - 1]) || j + j0 - 1 == 0)
+                fl_4 = true;
+            if (fl_1 && fl_2 && fl_3 && fl_4) {
+                bungs.insert(&Arr[i + i0][j + j0]);
+                Arr[i + i0][j + j0] = '#';
+                Exit.erase(Exit.find(&Arr[i + i0][j + j0]));
+                exit.pop_back();
+                i = (exit[exit.size() - 1]).first;
+                j = (exit[exit.size() - 1]).second;
+                if (!Exit.count(&Arr[i][j + 1]) && !bungs.count(&Arr[i][j + 1]))
+                    neighbs.erase(neighbs.find(&Arr[i][j + 1]));
+                if (!Exit.count(&Arr[i][j - 1]) && !bungs.count(&Arr[i][j - 1]))
+                    neighbs.erase(neighbs.find(&Arr[i][j - 1]));
+                if (!Exit.count(&Arr[i + 1][j]) && !bungs.count(&Arr[i + 1][j]))
+                    neighbs.erase(neighbs.find(&Arr[i + 1][j]));
+                if (!Exit.count(&Arr[i - 1][j]) && !bungs.count(&Arr[i - 1][j]))
+                    neighbs.erase(neighbs.find(&Arr[i - 1][j]));
+                j -= j0; i -= i0;
+                continue;
+            }
+            if (fl_1) w1 = 0;
+            if (fl_2) w2 = 0;
+            if (fl_3) w3 = 0;
+            if (fl_4) w4 = 0;
+            discrete_distribution<int> dist({ w1, w2, w3, w4 });
+            direct = dist(gen) + 1;
+            switch (direct) {
+                case 1: { i++; break; }
+                case 2: { j++; break; }
+                case 3: { i--; break; }
+                case 4: { j--; break; }
+            }
+            Exit.insert(&Arr[i + i0][j + j0]);
+            exit.push_back({i + i0, j + j0});
             Arr[i + i0][j + j0] = '0';
-          }
-          else {
-            i = i_fin - i0;
-            j = j_fin - j0;
-          }
+            //neighbs.insert(&Arr[i_t + i0][j_t + j0]);
+            if (&Arr[i_t + i0][j_t + j0 + 1] != &Arr[i + i0][j + j0] && !Exit.count(&Arr[i_t + i0][j_t + j0 + 1]))
+                neighbs.insert(&Arr[i_t + i0][j_t + j0 + 1]);
+            if (&Arr[i_t + i0][j_t + j0 - 1] != &Arr[i + i0][j + j0] && !Exit.count(&Arr[i_t + i0][j_t + j0 - 1]))
+                neighbs.insert(&Arr[i_t + i0][j_t + j0 - 1]);
+            if (&Arr[i_t + i0 + 1][j_t + j0] != &Arr[i + i0][j + j0] && !Exit.count(&Arr[i_t + i0 + 1][j_t + j0]))
+                neighbs.insert(&Arr[i_t + i0 + 1][j_t + j0]);
+            if (&Arr[i_t + i0 - 1][j_t + j0] != &Arr[i + i0][j + j0] && !Exit.count(&Arr[i_t + i0 - 1][j_t + j0]))
+                neighbs.insert(&Arr[i_t + i0 - 1][j_t + j0]);
         }
-        /*
-        if (fl) {
-          switch (direct) {
-            case 1: { 
-              deadends.insert(&Arr[i + i0 - 1][j + j0]);
-              deadends.insert(&Arr[i + i0][j + j0 + 1]);
-              deadends.insert(&Arr[i + i0][j + j0 - 1]);
-              break; 
+        //print_arr();
+
+        // тупики
+        size_t exitlen = exit.size();
+        int n = rows > cols ? (rows / 4) : (cols / 4), n_br = static_cast<int>(exitlen) / n; //, n_ibr = n_br - n;
+        int r = 0;
+        uniform_int_distribution<int> dist1(n_br/5 + 1, exitlen);  // размер пути тупика
+        int S = dist1(gen); 
+        if (exitlen > 2 * static_cast<size_t>(n)) {
+            for (size_t i_exit = n; i_exit < exitlen - n - 2; i_exit += 3*n) {
+                i = (exit[i_exit]).first - i0;
+                j = (exit[i_exit]).second - j0;
+                S = dist1(gen);
+                r = 0;
+                deadends.insert(&Arr[i + i0][j + j0]);
+                while (r <= S) {
+                    w1 = 1, w2 = 1, w3 = 1, w4 = 1;
+                    fl_1 = false, fl_2 = false, fl_3 = false, fl_4 = false;
+                    i_t = i;
+                    j_t = j;
+                    if (/*neighbs.count(&Arr[i + i0 + 1][j + j0]) || */ deadends.count(&Arr[i + i0 + 1][j + j0]) || Exit.count(&Arr[i + i0 + 1][j + j0]) || i + i0 + 1 == rows - 1)
+                        fl_1 = true;
+                    if (/*neighbs.count(&Arr[i + i0][j + j0 + 1]) || */deadends.count(&Arr[i + i0][j + j0 + 1]) || Exit.count(&Arr[i + i0][j + j0 + 1]) || j + j0 + 1 == cols - 1)
+                        fl_2 = true;
+                    if (/*neighbs.count(&Arr[i + i0 - 1][j + j0]) || */deadends.count(&Arr[i + i0 - 1][j + j0]) || Exit.count(&Arr[i + i0 - 1][j + j0]) || i + i0 - 1 == 0)
+                        fl_3 = true;
+                    if (/*neighbs.count(&Arr[i + i0][j + j0 - 1]) || */deadends.count(&Arr[i + i0][j + j0 - 1]) || Exit.count(&Arr[i + i0][j + j0 - 1]) || j + j0 - 1 == 0)
+                        fl_4 = true;
+                    if (fl_1 && fl_2 && fl_3 && fl_4)
+                        break;
+                    if (fl_1) w1 = 0;
+                    if (fl_2) w2 = 0;
+                    if (fl_3) w3 = 0;
+                    if (fl_4) w4 = 0;
+                    discrete_distribution<int> dist({ w1, w2, w3, w4 });
+                    direct = dist(gen) + 1;
+                    switch (direct) {
+                    case 1: { i++; break; }
+                    case 2: { j++; break; }
+                    case 3: { i--; break; }
+                    case 4: { j--; break; }
+                    }
+                    deadends.insert(&Arr[i + i0][j + j0]);
+                    if (&Arr[i_t + i0][j_t + j0 + 1] != &Arr[i + i0][j + j0] && !deadends.count(&Arr[i_t + i0][j_t + j0 + 1]))
+                        deadends.insert(&Arr[i_t + i0][j_t + j0 + 1]);
+                    if (&Arr[i_t + i0][j_t + j0 - 1] != &Arr[i + i0][j + j0] && !deadends.count(&Arr[i_t + i0][j_t + j0 - 1]))
+                        deadends.insert(&Arr[i_t + i0][j_t + j0 - 1]);
+                    if (&Arr[i_t + i0 + 1][j_t + j0] != &Arr[i + i0][j + j0] && !deadends.count(&Arr[i_t + i0 + 1][j_t + j0]))
+                        deadends.insert(&Arr[i_t + i0 + 1][j_t + j0]);
+                    if (&Arr[i_t + i0 - 1][j_t + j0] != &Arr[i + i0][j + j0] && !deadends.count(&Arr[i_t + i0 - 1][j_t + j0]))
+                        deadends.insert(&Arr[i_t + i0 - 1][j_t + j0]);
+                    Arr[i + i0][j + j0] = '0';
+                    r++;
+                }
             }
-            case 2: { 
-              deadends.insert(&Arr[i + i0 - 1][j + j0]);
-              deadends.insert(&Arr[i + i0 + 1][j + j0]);
-              deadends.insert(&Arr[i + i0][j + j0 + 1]);
-              break;
-            }
-            case 3: { 
-              deadends.insert(&Arr[i + i0 - 1][j + j0]);
-              deadends.insert(&Arr[i + i0][j + j0 + 1]);
-              deadends.insert(&Arr[i + i0][j + j0 - 1]);
-              break; 
-            }
-            case 4: { 
-              deadends.insert(&Arr[i + i0 - 1][j + j0]);
-              deadends.insert(&Arr[i + i0 + 1][j + j0]);
-              deadends.insert(&Arr[i + i0][j + j0 - 1]);
-              break; 
-            }
-          } 
-        } */
-      }
+        }
+        
+        curs_row = getTopLabRow();
+        setCursor(0, curs_row);
+        print_arr();
     }
 
-    curs_row = getLastLineNumber() + 1;
-    print_arr();
-  }
-  //
-  int getLastLineNumber() {
-    CONSOLE_SCREEN_BUFFER_INFO csbi;
-    if (GetConsoleScreenBufferInfo(console, &csbi)) {
-        return csbi.dwSize.Y - 1;
+    //
+    int getTopLabRow() {
+        CONSOLE_SCREEN_BUFFER_INFO csbi;
+        if (GetConsoleScreenBufferInfo(console, &csbi)) {
+            return csbi.dwCursorPosition.Y;   
+        }
+        return 0;
     }
-  }
-  void setCursor(int x, int y) {
-    COORD coord = {short(x), short(y)};
-    SetConsoleCursorPosition(console, coord);
-  }
-  //
-  pair<bool, bool> game() {
-    int key;
-    int i_t = 0, j_t = 0, pers_row = i0, pers_col = j0;
-    bool fl_r = false, fl_esc = false;
-    while (pers_row != i_fin && pers_col != j_fin) {
-      i_t = pers_row;
-      j_t = pers_col;
-      if(_kbhit()) {
-        fl_r = false;
-        fl_esc = false;
-        key = getch();
-        switch (key) {
-          case int('w'): { pers_row--; break; }
-          case int('a'): { pers_col--; break; }
-          case int('s'): { pers_row++; break; }
-          case int('d'): { pers_col++; break; }
-          case int('r'): { fl_r = true; break; }
-          case 27: { fl_esc = true; break; }  //esc
-        }
-        if (fl_r || fl_esc) {
-          break;
-        }
-        if (Arr[pers_row][pers_col] == '0') {
-          Arr[i_t][j_t] = '0';
-          Arr[pers_row][pers_col] = '&';
-          setCursor(pers_col * 2, curs_row + pers_row);
-          cout << '&';
-          setCursor(j_t * 2, curs_row + i_t);
-          cout << '0';
-          setCursor(0, curs_row + rows + 1);
-        }
-        else {
-          pers_row = i_fin - i0;
-          pers_col = j_fin - j0;
-        }
-      }
-      Sleep(100);
+    void setCursor(int x, int y) {
+        COORD coord = { short(x), short(y) };
+        SetConsoleCursorPosition(console, coord);
     }
-    return {fl_r, fl_esc};
-  }
-  //
-  pair<int, int> find_ind(const vector<vector<char>>& matrix, const char* element_ptr) {
-      const char* base_ptr = matrix.data()->data();
-      ptrdiff_t offset = element_ptr - base_ptr;
-      int row = offset / (cols);
-      int col = offset % (cols);
-      return {row, col};
-  }
 
-  void print_arr() {
-    for (int i = 0; i < Arr.size(); i++) {
-      for (int j = 0; j < Arr[i].size(); j++) {
-        if (j == Arr[i].size() - 1) {
-          cout << Arr[i][j] << "\n";
+    pair<bool, bool> game() {
+        int key;
+        i_t = 0, j_t = 0, pers_row = i0, pers_col = j0;
+        bool fl_r = false, fl_esc = false, fl = false;
+        //setCursor(2*j0, curs_row + i0 - 1);
+        while (true) {
+            if (pers_row == i_fin && pers_col == j_fin) {
+                setCursor(0, curs_row + rows);
+                return { fl_r, fl_esc };
+            }
+            fl = false;
+            i_t = pers_row;
+            j_t = pers_col;
+            if (_kbhit()) {
+                fl_r = false;
+                fl_esc = false;
+                key = _getch();
+                switch (key) {
+                    case 119 : { pers_row--; break; } // w
+                    case 97 : { pers_col--; break; } // a
+                    case 115 : { pers_row++; break; } // s
+                    case 100 : { pers_col++; break; } // d
+                    case 114 : { fl_r = true; break; } // r
+                    case 27: { fl_esc = true; break; }  //esc
+                    default: {fl = true; }
+                }
+                if (fl_r || fl_esc) {
+                    //setCursor(0, 0);
+                    break;
+                }
+                if (fl) continue;
+                std::thread Parallel(&Lab::parallel, this);
+                Parallel.join();
+                setCursor(0, curs_row + rows);
+            }
+        }
+        return { fl_r, fl_esc };
+    }
+
+    void parallel() {
+        std::this_thread::sleep_for(std::chrono::milliseconds(16));
+        std::lock_guard<std::mutex> lock(mtx);
+        if (Arr[pers_row][pers_col] == '0' || Arr[pers_row][pers_col] == ' ') {
+            setCursor(pers_col * 2, curs_row + pers_row - 1);
+            cout << '&';
+            setCursor(j_t * 2, curs_row + i_t - 1);
+            cout << '0';
+            Arr[i_t][j_t] = '0';
+            Arr[pers_row][pers_col] = '&';
         }
         else {
-          cout << Arr[i][j] << " ";
+            pers_row = i_t;
+            pers_col = j_t;
         }
-      }
     }
-    cout << "\n";
-  }
+    //
+
+    void print_arr() {
+        for (unsigned int i = 0; i < Arr.size(); i++) {
+            for (unsigned int j = 0; j < Arr[i].size(); j++) {
+                if (j == Arr[i].size() - 1) {
+                    cout << Arr[i][j] << "\n";
+                }
+                else {
+                    cout << Arr[i][j] << " ";
+                }
+            }
+        }
+        cout << "\n";
+    }
 };
 
 //
 
-int main () {
-  Lab labrnth;
-  pair<bool, bool> res = labrnth.game();
-  while (res.first || res.second) {
-    if (res.first) {
-      system("cls");
-      labrnth;
-      res = labrnth.game();
+int main() {
+    Lab labrnth;
+    pair<bool, bool> res = labrnth.game();
+    while (res.first || res.second) {
+        if (res.first) {
+            //system("cls");
+            Lab labrnth1;
+            res = labrnth1.game();
+        }
+        else if (res.second) {
+            return 0;
+        }
     }
-    else if (res.second) {
-      return 0;
-    }
-  } 
-  
-  cout << "Congrats!";
+    cout << "Congrats!";
 
-  return 0;
+    return 0;
 }
 
 
@@ -324,32 +339,4 @@ int main () {
 # 0 0 0 0 # 0 # 0 0 #
 # # # # # # # # #   #
 
-
-// создание лабиринта рандомизацией (сделать функцию, использовать ее также в качестве регенерации лабиринта нажатием на клавишу), 
-// вывод на экран, проверка на ошибки, вывод на экран туториала
-
-// считывание ввода пользователя, создание функции перемещения по лабиринту (reprint массива с новым местоположением)
-// конец прохождения лабиринта: либо начать заново, если тупик; либо нахождение выхода из лабиринта - конец программы
-
-
-class Unit
-{
-private:
-  Unit* left;
-  Unit* right;
-  Unit* up;
-  Unit* down;
-  Unit* down_left;
-  Unit* down_right;
-  Unit* up_left;
-  Unit* up_right;
-  char value;
-public:
-  Unit (char& val, Unit* left, Unit* right, Unit* up, Unit* down, Unit* down_left, Unit* down_right, Unit* up_left, Unit* up_right) : 
-  value(val), left(left), right(right), up(up), down(down), down_left(down_left), down_right(down_right), up_left(up_left), up_right(up_right)
-  {}
-
-
-
-};
 */
